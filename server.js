@@ -47,9 +47,10 @@ app.use(['/host.html', '/sim.html'], (req, res) => res.status(404).end());
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 function guestCount() {
-  let n = 0;
-  for (const s of io.sockets.sockets.values()) if (s.data.role === 'guest') n++;
-  return n;
+  // Unique guests: several tabs or a reconnect by the same guest count once.
+  const ids = new Set();
+  for (const s of io.sockets.sockets.values()) if (s.data.role === 'guest') ids.add(s.data.guestId);
+  return ids.size;
 }
 
 const guestRoom = (id) => `guest:${id}`;
