@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PopTalk Simulator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #111;
+      color: #ddd;
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    }
+    h1 { margin: 0 0 16px; font-size: 20px; color: #fff; }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 16px; }
+    label { display: flex; gap: 6px; align-items: center; }
+    input { width: 72px; padding: 6px 8px; border: 0; border-radius: 6px; background: #222; color: #fff; font: inherit; }
+    button { padding: 10px 18px; border: 0; border-radius: 8px; background: #fff; color: #111; font: inherit; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #333; color: #fff; }
+    button:disabled { opacity: .4; cursor: default; }
+    #status { color: #8f8; font-variant-numeric: tabular-nums; }
+    #log {
+      height: 50vh;
+      overflow: auto;
+      padding: 12px;
+      border-radius: 8px;
+      background: #000;
+      font: 13px/1.6 ui-monospace, Menlo, monospace;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <h1>PopTalk 시뮬레이터</h1>
+  <div class="row">
+    <label>게스트 <input id="count" type="number" min="1" max="200" value="60"></label>
+    <label>최소 글자 <input id="minLen" type="number" min="1" max="100" value="1"></label>
+    <label>최대 글자 <input id="maxLen" type="number" min="1" max="100" value="50"></label>
+    <label>진행 시간(초) <input id="spread" type="number" min="0" max="120" value="15"></label>
+  </div>
+  <div class="row">
+    <button id="send">올리기</button>
+    <button id="clear" class="secondary">모두 지우기</button>
+    <button id="disconnect" class="secondary">연결 끊기</button>
+    <span id="status"></span>
+  </div>
+  <div id="log"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const logEl = $('log');
+    const statusEl = $('status');
+
+    const WORDS = [
+      '좋아요', '와', '대박', '질문', '있어요', '오늘', '발표', '정말', '재밌네요', '동의합니다',
+      '음', '그렇군요', '신기하다', '처음', '알았어요', '감사합니다', '예시', '궁금해요', '이 부분',
+      '인상', '깊었어요', '다시', '설명', '부탁드려요', '최고', '공감', '저도', '그렇게', '생각해요',
+      '어떻게', '적용', '할 수', '있을까요', '자료', '공유', '혹시', '나중에', '흥미롭네요', '멋져요',
+      '박수', '👏', '👍', '🎉', '😂', '🤔', '!', '?', 'wow', 'cool', 'nice', 'interesting', 'agree',
+    ];
+
+    const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+    function randomText(minLen, maxLen) {
+      const target = rand(minLen, maxLen);
+      let text = '';
+      while ([...text].length < target) {
+        text += (text ? ' ' : '') + WORDS[rand(0, WORDS.length - 1)];
+      }
+      return [...text].slice(0, target).join('').trim() || WORDS[0].slice(0, 1);
+    }
+
+    let guests = [];
+    let timers = [];
+    let sent = 0;
+    let ok = 0;
+
+    function log(msg) {
+      const t = new Date().toLocaleTimeString();
+      logEl.textContent = `[${t}] ${msg}\n` + logEl.textContent.slice(0, 20000);
+    }
+
+    function setStatus() {
+      const connected = guests.filter((g) => g.connected).length;
+      statusEl.textContent = `연결 ${connected}/${guests.length} · 보냄 ${sent} · 성공 ${ok}`;
+    }
+
+    function ensureGuests(n) {
+      while (guests.length < n) {
+        const i = guests.length;
+        const s = io({ transports: ['websocket'], forceNew: true });
+        s.on('connect', () => { s.emit('join', { role: 'guest', guestId: `sim-${i}` }); setStatus(); });
+        // The server answers 'join' with 'mine', so that marks the guest as ready.
+        s.pending = [];
+        s.on('mine', () => {
+          if (s.joined) return;
+          s.joined = true;
+          s.pending.splice(0).forEach((text) => emit(i, text));
+        });
+        s.on('disconnect', () => { s.joined = false; setStatus(); });
+        guests.push(s);
+      }
+      while (guests.length > n) guests.pop().close();
+      setStatus();
+    }
+
+    function emit(i, text) {
+      const s = guests[i];
+      if (!s) return;
+      // Messages sent before 'join' are rejected, so wait for this guest to be ready.
+      if (!s.joined) return s.pending.push(text);
+      sent++;
+      s.timeout(5000).emit('message', { text }, (err, res) => {
+        if (!err && res && res.ok) ok++;
+        log(`sim-${i}  ${text ? `"${text}" (${[...text].length})` : '(지움)'}${!err && res && res.ok ? '' : '  ✗'}`);
+        setStatus();
+      });
+    }
+
+    // Spread sends over the duration with a natural-looking rhythm:
+    // a few early, a busy middle, stragglers at the end.
+    function schedule(makeText) {
+      timers.forEach(clearTimeout);
+      timers = [];
+      const n = Number($('count').value) || 60;
+      const spread = Math.max(0, Number($('spread').value)) * 1000;
+      ensureGuests(n);
+      const order = [...Array(n).keys()].sort(() => Math.random() - 0.5);
+      order.forEach((i) => {
+        const r = (Math.random() + Math.random() + Math.random()) / 3; // bell-shaped 0..1
+        const delay = 300 + r * spread;
+        timers.push(setTimeout(() => emit(i, makeText()), delay));
+      });
+      log(`${n}명이 ${spread / 1000}초 동안 순차적으로 보냅니다`);
+    }
+
+    $('send').onclick = () => {
+      const minLen = Math.max(1, Number($('minLen').value) || 1);
+      const maxLen = Math.max(minLen, Math.min(100, Number($('maxLen').value) || 50));
+      schedule(() => randomText(minLen, maxLen));
+    };
+
+    $('clear').onclick = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+      guests.forEach((_, i) => setTimeout(() => emit(i, ''), Math.random() * 1500));
+    };
+
+    $('disconnect').onclick = () => {
+      timers.forEach(clearTimeout);
+      timers = [];
+      guests.forEach((s) => s.close());
+      guests = [];
+      setStatus();
+      log('모든 시뮬레이션 게스트 연결을 끊었습니다 (버블은 남아 있음)');
+    };
+  </script>
+</body>
+</html>

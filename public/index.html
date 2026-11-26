@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#111">
+  <title>&#8203;</title>
+  <link rel="stylesheet" href="/guest.css">
+</head>
+<body>
+  <form id="form" autocomplete="off">
+    <textarea id="text" maxlength="100" enterkeyhint="send" aria-label="message" autofocus></textarea>
+    <button id="send" type="submit" aria-label="send" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 L21 19 L3 19 Z"/></svg>
+    </button>
+  </form>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/colors.js"></script>
+  <script src="/guest.js"></script>
+</body>
+</html>

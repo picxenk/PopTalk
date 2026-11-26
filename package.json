@@ -1,0 +1,21 @@
+{
+  "name": "poptalk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Real-time bubble chat for talks",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "load-test": "node scripts/load-test.js"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.0"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "socket.io": "^4.8.0"
+  }
+}
