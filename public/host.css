@@ -11,6 +11,9 @@ html, body {
 
 #stage { position: absolute; inset: 0; }
 
+#trail { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 1.5s; }
+#trail.off { opacity: 0; }
+
 .bubble {
   position: absolute;
   left: 0;

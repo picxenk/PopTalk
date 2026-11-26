@@ -13,7 +13,34 @@
   let W = innerWidth;
   let H = innerHeight;
 
-  addEventListener('resize', () => { W = innerWidth; H = innerHeight; });
+  addEventListener('resize', () => { W = innerWidth; H = innerHeight; sizeTrail(); });
+
+  // Poem mode: bubbles leave colored trails on the background.
+  const trail = document.getElementById('trail');
+  const tg = trail.getContext('2d');
+  trail.classList.add('off');
+
+  function sizeTrail() {
+    const dpr = devicePixelRatio || 1;
+    // Resizing clears the canvas, so keep the trails drawn so far.
+    const old = trail.width ? Object.assign(document.createElement('canvas'), { width: trail.width, height: trail.height }) : null;
+    if (old) old.getContext('2d').drawImage(trail, 0, 0);
+    trail.width = W * dpr;
+    trail.height = H * dpr;
+    if (old) tg.drawImage(old, 0, 0);
+    tg.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  sizeTrail();
+
+  // Solid bubble colors; trails stay until poem mode is turned off.
+  function drawTrail(list) {
+    for (const b of list) {
+      tg.fillStyle = b.inner.style.background;
+      tg.beginPath();
+      tg.ellipse(b.x, b.y, b.rx * b.s * 0.6, b.ry * b.s * 0.6, 0, 0, Math.PI * 2);
+      tg.fill();
+    }
+  }
 
   // Base (scale = 1) ellipse radii. Longer text -> bigger and wider.
   function shape(text) {
@@ -259,9 +286,10 @@
       b.s += (scale - b.s) * 0.1;
       if (drag && drag.b === b) continue;
 
-      // Gentle drift
-      b.vx += Math.sin(t * 0.0005 * b.speed + b.phase) * 0.02;
-      b.vy += Math.cos(t * 0.0004 * b.speed + b.phase * 1.3) * 0.02;
+      // Gentle drift (livelier in poem mode)
+      const drift = poemOn ? 0.06 : 0.02;
+      b.vx += Math.sin(t * 0.0005 * b.speed + b.phase) * drift;
+      b.vy += Math.cos(t * 0.0004 * b.speed + b.phase * 1.3) * drift;
 
       // Weak pull to center
       b.vx += (cx - b.x) * 0.00002;
@@ -307,6 +335,7 @@
       b.el.style.transform = `translate(${b.x - ex}px, ${b.y - ey}px) scale(${b.s})`;
     }
 
+    if (poemOn) drawTrail(list);
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -324,7 +353,9 @@
   socket.on('bubble', (m) => upsert(m));
   socket.on('removed', ({ guestId }) => remove(guestId));
   socket.on('poem', ({ on }) => {
+    if (on && !poemOn) tg.clearRect(0, 0, W, H);
     poemOn = on;
+    trail.classList.toggle('off', !on);
     if (!on) window.PoemSynth.stop();
   });
   socket.on('count', ({ guests }) => { countEl.textContent = guests; });
@@ -343,6 +374,7 @@
             .shot { background: radial-gradient(ellipse at center, #1d2233 0%, #0d0f17 100%); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
             .shot .bubble .inner { animation: none !important; transform: none !important; }
           </style>
+          ${poemOn ? `<img src="${trail.toDataURL()}" style="position:absolute;inset:0;width:100%;height:100%"/>` : ''}
           ${xhtml}
         </div>
       </foreignObject>
