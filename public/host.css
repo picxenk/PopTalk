@@ -113,4 +113,5 @@ html, body {
   color: rgba(255, 255, 255, .3);
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  cursor: pointer;
 }

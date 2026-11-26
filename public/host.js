@@ -327,6 +327,42 @@
   });
   socket.on('count', ({ guests }) => { countEl.textContent = guests; });
 
+  // Click the guest count: save the current screen as PNG.
+  countEl.addEventListener('click', saveImage);
+
+  async function saveImage() {
+    const css = await (await fetch('/host.css')).text();
+    const clone = stage.cloneNode(true);
+    const xhtml = new XMLSerializer().serializeToString(clone);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
+      <foreignObject width="100%" height="100%">
+        <div xmlns="http://www.w3.org/1999/xhtml" class="shot" style="position:relative;width:${W}px;height:${H}px">
+          <style>${css}
+            .shot { background: radial-gradient(ellipse at center, #1d2233 0%, #0d0f17 100%); font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
+            .shot .bubble .inner { animation: none !important; transform: none !important; }
+          </style>
+          ${xhtml}
+        </div>
+      </foreignObject>
+    </svg>`;
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode();
+    const dpr = devicePixelRatio || 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    const g = canvas.getContext('2d');
+    g.scale(dpr, dpr);
+    g.drawImage(img, 0, 0, W, H);
+    const a = document.createElement('a');
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    a.download = `poptalk-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  }
+
   // Keys. Use e.code so shortcuts work with a Korean keyboard layout too.
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
