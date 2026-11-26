@@ -9,7 +9,8 @@ html, body {
   user-select: none;
 }
 
-#stage { position: absolute; inset: 0; }
+#stage { position: absolute; inset: 0; transition: opacity .4s; }
+#stage.hidden { opacity: 0; pointer-events: none; }
 
 #trail { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 1.5s; }
 #trail.off { opacity: 0; }

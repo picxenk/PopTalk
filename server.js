@@ -117,12 +117,6 @@ io.on('connection', (socket) => {
     removeBubble(guestId);
   });
 
-  socket.on('clear', () => {
-    if (socket.data.role !== 'host') return;
-    bubbles.clear();
-    io.to('hosts').emit('state', []);
-  });
-
   socket.on('poem', (on) => {
     if (socket.data.role !== 'host') return;
     poemMode = !!on;

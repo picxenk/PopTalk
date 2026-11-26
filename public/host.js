@@ -267,10 +267,6 @@
   addEventListener('pointerup', endZoom);
   addEventListener('pointercancel', endZoom);
 
-  function clearAll() {
-    for (const id of [...bubbles.keys()]) remove(id);
-  }
-
   function tick(t) {
     const list = [...bubbles.values()];
 
@@ -286,8 +282,8 @@
       b.s += (scale - b.s) * 0.1;
       if (drag && drag.b === b) continue;
 
-      // Gentle drift (livelier in poem mode)
-      const drift = poemOn ? 0.06 : 0.02;
+      // Gentle drift: x3 in poem mode, x10 while the bubble is playing.
+      const drift = voices.has(b) ? 0.2 : poemOn ? 0.06 : 0.02;
       b.vx += Math.sin(t * 0.0005 * b.speed + b.phase) * drift;
       b.vy += Math.cos(t * 0.0004 * b.speed + b.phase * 1.3) * drift;
 
@@ -404,8 +400,9 @@
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen();
     } else if (e.code === 'KeyC') {
-      socket.emit('clear');
-      clearAll();
+      // Hide / show all bubbles on this screen only. Messages are kept.
+      stage.classList.toggle('hidden');
+      if (stage.classList.contains('hidden')) hideZoom();
     } else if (e.code === 'KeyP') {
       socket.emit('poem', true);
     } else if (e.code === 'KeyO') {
