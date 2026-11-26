@@ -115,7 +115,6 @@ io.on('connection', (socket) => {
 
   socket.on('clear', () => {
     if (socket.data.role !== 'host') return;
-    for (const id of bubbles.keys()) io.to(guestRoom(id)).emit('mine', { text: '' });
     bubbles.clear();
     io.to('hosts').emit('state', []);
   });
