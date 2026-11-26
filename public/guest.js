@@ -33,12 +33,25 @@
   socket.on('connect', () => socket.emit('join', { role: 'guest', guestId }));
 
   // Server state for this guest (on join, after send, or when the host removes it).
+  // After a long disconnect the server drops our bubble; put it back on reconnect.
+  let rejoined = false;
+  socket.on('disconnect', () => { rejoined = true; });
+
   socket.on('mine', ({ text }) => {
+    const restore = rejoined && !text && synced && norm(input.value) === synced;
+    rejoined = false;
+    if (restore) return resend(synced);
     const editing = norm(input.value) !== synced;
     synced = text;
     if (!editing) input.value = text;
     update();
   });
+
+  function resend(text) {
+    socket.timeout(5000).emit('message', { text }, (err, res) => {
+      if (err || !res || !res.ok) { synced = ''; update(); }
+    });
+  }
 
   const setPlaying = (on) => { form.classList.toggle('playing', on); update(); };
 

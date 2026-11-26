@@ -9,6 +9,8 @@ const HOST_KEY = process.env.HOST_KEY || '6855';
 const COOKIE = 'poptalk-host';
 const MAX_LEN = 140;
 const RATE_MS = 1000;
+// A guest's bubble is removed when they stay disconnected this long (covers brief drops).
+const GONE_MS = 5000;
 
 const app = express();
 const server = http.createServer(app);
@@ -17,6 +19,8 @@ const io = new Server(server);
 // guestId -> { text, ts }
 const bubbles = new Map();
 let poemMode = false;
+// guestId -> removal timer while the guest has no connection
+const leaving = new Map();
 
 function lanAddress() {
   for (const list of Object.values(os.networkInterfaces())) {
@@ -117,6 +121,8 @@ io.on('connection', (socket) => {
       socket.data.guestId = guestId;
       socket.data.lastAt = 0;
       socket.join(guestRoom(guestId));
+      clearTimeout(leaving.get(guestId));
+      leaving.delete(guestId);
       socket.emit('mine', { text: bubbles.get(guestId)?.text || '' });
       socket.emit('poem', { on: poemMode });
       broadcastCount();
@@ -159,7 +165,15 @@ io.on('connection', (socket) => {
   });
 
   socket.on('disconnect', () => {
-    if (socket.data.role === 'guest') broadcastCount();
+    if (socket.data.role !== 'guest') return;
+    broadcastCount();
+    const id = socket.data.guestId;
+    if (io.sockets.adapter.rooms.get(guestRoom(id))?.size) return;
+    clearTimeout(leaving.get(id));
+    leaving.set(id, setTimeout(() => {
+      leaving.delete(id);
+      if (!io.sockets.adapter.rooms.get(guestRoom(id))?.size) removeBubble(id);
+    }, GONE_MS));
   });
 });
 
