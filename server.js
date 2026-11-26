@@ -15,6 +15,7 @@ const io = new Server(server);
 
 // guestId -> { text, ts }
 const bubbles = new Map();
+let poemMode = false;
 
 function lanAddress() {
   for (const list of Object.values(os.networkInterfaces())) {
@@ -74,12 +75,14 @@ io.on('connection', (socket) => {
         [...bubbles].map(([id, b]) => ({ guestId: id, text: b.text, ts: b.ts }))
       );
       socket.emit('count', { guests: guestCount() });
+      socket.emit('poem', { on: poemMode });
     } else if (typeof guestId === 'string' && guestId.length > 0 && guestId.length <= 64) {
       socket.data.role = 'guest';
       socket.data.guestId = guestId;
       socket.data.lastAt = 0;
       socket.join(guestRoom(guestId));
       socket.emit('mine', { text: bubbles.get(guestId)?.text || '' });
+      socket.emit('poem', { on: poemMode });
       broadcastCount();
     }
   });
@@ -117,6 +120,12 @@ io.on('connection', (socket) => {
     if (socket.data.role !== 'host') return;
     bubbles.clear();
     io.to('hosts').emit('state', []);
+  });
+
+  socket.on('poem', (on) => {
+    if (socket.data.role !== 'host') return;
+    poemMode = !!on;
+    io.emit('poem', { on: poemMode });
   });
 
   socket.on('disconnect', () => {

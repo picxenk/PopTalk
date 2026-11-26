@@ -46,8 +46,21 @@ button {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: opacity .2s;
+  transition: opacity .2s, transform .6s cubic-bezier(.5, 0, .3, 1.3);
 }
+
+.poem button { transform: rotate(1turn); }
+
+button svg { position: absolute; transition: opacity .25s, transform .25s; }
+button .i-play, button .i-stop,
+.poem button .i-send,
+.poem.playing button .i-play { opacity: 0; transform: scale(.4); }
+.poem button .i-play,
+.poem.playing button .i-stop { opacity: 1; transform: none; }
+.poem button .i-play { margin-left: 3px; fill: #e53935; }
+
+.playing button { animation: pulse .5s ease-in-out infinite alternate; }
+@keyframes pulse { to { box-shadow: 0 0 0 10px rgba(255, 255, 255, .15); } }
 
 button svg { width: 26px; height: 26px; fill: #111; }
 button:disabled { opacity: .25; cursor: default; }

@@ -138,6 +138,7 @@
     if (!b) return;
     bubbles.delete(guestId);
     if (drag && drag.b === b) drag = null;
+    voices.get(b)?.stop();
     if (zoom && zoom.b === b) hideZoom();
     b.el.classList.remove('pop', 'bounce', 'shown');
     b.el.classList.add('gone');
@@ -151,7 +152,7 @@
     e.preventDefault();
     b.el.setPointerCapture(e.pointerId);
     b.el.classList.add('dragging');
-    drag = { b, id: e.pointerId, dx: b.x - e.clientX, dy: b.y - e.clientY, lx: e.clientX, ly: e.clientY };
+    drag = { b, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: b.x - e.clientX, dy: b.y - e.clientY, lx: e.clientX, ly: e.clientY };
     b.vx = 0;
     b.vy = 0;
   }
@@ -170,11 +171,26 @@
 
   function endDrag(e) {
     if (!drag || e.pointerId !== drag.id) return;
-    drag.b.el.classList.remove('dragging');
+    const { b, sx, sy } = drag;
+    b.el.classList.remove('dragging');
     drag = null;
+    if (e.type === 'pointerup' && poemOn && Math.hypot(e.clientX - sx, e.clientY - sy) < 5) togglePoem(b);
   }
   addEventListener('pointerup', endDrag);
   addEventListener('pointercancel', endDrag);
+
+  // Poem mode (P on, O off): click a bubble to play its text. Voices overlap.
+  let poemOn = false;
+  const voices = new Map(); // bubble -> voice
+
+  function togglePoem(b) {
+    const v = voices.get(b);
+    if (v) return v.stop();
+    voices.set(b, window.PoemSynth.play(b.text, {
+      onNote: () => play(b, 'bounce'),
+      onEnd: () => voices.delete(b),
+    }));
+  }
 
   // Zoom: hold Q and press a bubble to show a large copy (~1/4 of the screen area).
   const zoomEl = document.getElementById('zoom');
@@ -305,6 +321,10 @@
   });
   socket.on('bubble', (m) => upsert(m));
   socket.on('removed', ({ guestId }) => remove(guestId));
+  socket.on('poem', ({ on }) => {
+    poemOn = on;
+    if (!on) window.PoemSynth.stop();
+  });
   socket.on('count', ({ guests }) => { countEl.textContent = guests; });
 
   // Keys. Use e.code so shortcuts work with a Korean keyboard layout too.
@@ -316,6 +336,10 @@
     } else if (e.code === 'KeyC') {
       socket.emit('clear');
       clearAll();
+    } else if (e.code === 'KeyP') {
+      socket.emit('poem', true);
+    } else if (e.code === 'KeyO') {
+      socket.emit('poem', false);
     } else if (e.code === 'KeyQ') {
       // Hold Q + press a bubble: zoom.
       qHeld = true;

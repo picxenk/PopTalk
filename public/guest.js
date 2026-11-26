@@ -22,7 +22,11 @@
   let synced = '';
 
   // Button is active only when the input differs from what the host shows.
-  const update = () => { button.disabled = norm(input.value) === synced; };
+  // In poem mode it plays whatever is written instead.
+  let poemOn = false;
+  const update = () => {
+    button.disabled = poemOn ? !norm(input.value) && !window.PoemSynth.playing : norm(input.value) === synced;
+  };
   input.addEventListener('input', update);
 
   const socket = io();
@@ -36,11 +40,20 @@
     update();
   });
 
+  const setPlaying = (on) => { form.classList.toggle('playing', on); update(); };
+
+  socket.on('poem', ({ on }) => {
+    poemOn = on;
+    form.classList.toggle('poem', on);
+    if (!on) window.PoemSynth.stop();
+    update();
+  });
+
   // Single message, no line breaks: Enter sends.
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      form.requestSubmit();
+      if (!poemOn) form.requestSubmit();
     }
   });
   input.addEventListener('paste', () => {
@@ -55,6 +68,20 @@
 
   form.addEventListener('submit', (e) => {
     e.preventDefault();
+    if (poemOn) {
+      if (window.PoemSynth.playing) return window.PoemSynth.stop();
+      const poem = norm(input.value);
+      if (!poem) return;
+      if (poem !== synced && socket.connected) {
+        socket.timeout(5000).emit('message', { text: poem }, (err, res) => {
+          if (err || !res || !res.ok) return;
+          synced = res.text;
+          update();
+        });
+      }
+      window.PoemSynth.play(poem, { onEnd: () => setPlaying(false) });
+      return setPlaying(true);
+    }
     const text = norm(input.value);
     if (text === synced) return;
     if (!socket.connected) return play(input, 'shake');
