@@ -5,7 +5,8 @@ const path = require('path');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
-const HOST_KEY = process.env.HOST_KEY || '';
+const HOST_KEY = process.env.HOST_KEY || '6855';
+const COOKIE = 'poptalk-host';
 const MAX_LEN = 140;
 const RATE_MS = 1000;
 
@@ -30,17 +31,51 @@ function hostAllowed(key) {
   return !HOST_KEY || key === HOST_KEY;
 }
 
+function cookieKey(header = '') {
+  for (const part of header.split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k === COOKIE) return decodeURIComponent(v.join('='));
+  }
+  return undefined;
+}
+
+const loginPage = (wrong) => `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PopTalk Host</title>
+<style>
+  html, body { height: 100%; margin: 0; background: #111; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
+  body { display: grid; place-items: center; }
+  form { display: flex; gap: 8px; }
+  input, button { font: inherit; font-size: 20px; padding: 10px 14px; border-radius: 10px; border: 0; }
+  input { width: 160px; background: #222; color: #fff; outline: none; text-align: center; letter-spacing: .2em; }
+  ${wrong ? 'input { box-shadow: 0 0 0 2px #e53935; }' : ''}
+  button { background: #fff; color: #111; cursor: pointer; }
+</style></head>
+<body><form method="post"><input type="password" name="key" inputmode="numeric" placeholder="암호" autofocus aria-label="password"><button>입장</button></form></body></html>`;
+
+// Host-only pages ask for the password once, then remember it in a cookie.
+function hostPage(file) {
+  return [
+    (req, res) => {
+      const key = req.query.key ?? cookieKey(req.headers.cookie);
+      if (!hostAllowed(key)) return res.send(loginPage(false));
+      res.sendFile(path.join(__dirname, 'public', file));
+    },
+    (req, res) => {
+      if (!hostAllowed(req.body?.key)) return res.status(401).send(loginPage(true));
+      res.cookie(COOKIE, req.body.key, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 3600 * 1000 });
+      res.redirect(303, req.path);
+    },
+  ];
+}
+
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-app.get('/host', (req, res) => {
-  if (!hostAllowed(req.query.key)) return res.status(403).end();
-  res.sendFile(path.join(__dirname, 'public', 'host.html'));
-});
-
-app.get('/sim', (req, res) => {
-  if (!hostAllowed(req.query.key)) return res.status(403).end();
-  res.sendFile(path.join(__dirname, 'public', 'sim.html'));
-});
+for (const [route, file] of [['/host', 'host.html'], ['/sim', 'sim.html']]) {
+  const [get, post] = hostPage(file);
+  app.get(route, get);
+  app.post(route, express.urlencoded({ extended: false }), post);
+}
 
 // Host-only pages go through their routes above (HOST_KEY check).
 app.use(['/host.html', '/sim.html'], (req, res) => res.status(404).end());
@@ -68,7 +103,7 @@ function broadcastCount() {
 io.on('connection', (socket) => {
   socket.on('join', ({ role, guestId, key } = {}) => {
     if (role === 'host') {
-      if (!hostAllowed(key)) return socket.disconnect(true);
+      if (!hostAllowed(key ?? cookieKey(socket.handshake.headers.cookie))) return socket.disconnect(true);
       socket.data.role = 'host';
       socket.join('hosts');
       socket.emit(
@@ -130,8 +165,7 @@ io.on('connection', (socket) => {
 
 server.listen(PORT, () => {
   const ip = lanAddress();
-  const k = HOST_KEY ? `?key=${HOST_KEY}` : '';
-  console.log(`PopTalk running`);
-  console.log(`  Host : http://${ip}:${PORT}/host${k}`);
+    console.log(`PopTalk running`);
+  console.log(`  Host : http://${ip}:${PORT}/host`);
   console.log(`  Guest: http://${ip}:${PORT}/`);
 });
