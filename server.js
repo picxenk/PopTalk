@@ -6,7 +6,7 @@ const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 3000;
 const HOST_KEY = process.env.HOST_KEY || '';
-const MAX_LEN = 100;
+const MAX_LEN = 140;
 const RATE_MS = 1000;
 
 const app = express();

@@ -139,7 +139,7 @@ function split(ch) {
 - 음마다 `OscillatorNode`(sine 또는 triangle) + `GainNode` 엔벨로프(짧은 attack, 지수 release)를 쓴다. 클릭 노이즈 없이 PoemPoem의 사인파 느낌을 살린다.
 - 전체 일정을 `ctx.currentTime` 기준으로 미리 예약한다 → 타이머 오차가 없다.
 - 정지할 때는 마스터 GainNode를 빠르게 줄인 뒤 노드를 끊는다.
-- 템포는 240 BPM부터 시작해서 보면서 조정한다 (100자 최대일 때 약 25초).
+- 템포는 240 BPM부터 시작해서 보면서 조정한다 (140자 최대일 때 약 35초).
 - (선택) 게스트 색(`colorFor(guestId)`)의 색상값으로 음색이나 조성을 살짝 바꾸면 사람마다 다른 소리가 된다.
 
 ### 2.4 변경할 파일
