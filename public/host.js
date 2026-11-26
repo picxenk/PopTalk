@@ -128,6 +128,7 @@
     bubbles.set(guestId, b);
     el.addEventListener('pointerdown', (e) => {
       if (qHeld) startZoom(e, b);
+      else if (xHeld) { e.preventDefault(); b.label.classList.toggle('blurred'); }
       else startDrag(e, b);
     });
     play(b, animate ? 'pop' : 'shown');
@@ -198,6 +199,7 @@
   const zoomInner = zoomEl.querySelector('.inner');
   const zoomLabel = zoomEl.querySelector('.label');
   let qHeld = false;
+  let xHeld = false; // hold X + press a bubble: toggle blur on its text
   let zoom = null;
 
   // Same shape and line breaks as the bubble, with every size multiplied by k.
@@ -379,12 +381,15 @@
     } else if (e.code === 'KeyQ') {
       // Hold Q + press a bubble: zoom.
       qHeld = true;
+    } else if (e.code === 'KeyX') {
+      xHeld = true;
     }
   });
 
   addEventListener('keyup', (e) => {
     if (e.code === 'KeyQ') qHeld = false;
+    if (e.code === 'KeyX') xHeld = false;
   });
 
-  addEventListener('blur', () => { qHeld = false; });
+  addEventListener('blur', () => { qHeld = false; xHeld = false; });
 })();
